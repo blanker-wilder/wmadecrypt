@@ -203,11 +203,20 @@ jobs:
           pattern: wmadecrypt-*
           path: dist
           merge-multiple: true
+          # keep the windows .zip packages as files instead of unpacking them.
+          skip-decompress: true
 
       - name: checksums
         working-directory: dist
         run: |
           ls -l
+          # every artifact must arrive as one package file, nothing unpacked.
+          stray=$(find . -mindepth 1 ! -name '*.tar.gz' ! -name '*.zip')
+          if [ -n "$stray" ]; then
+            echo "unexpected files in dist:" >&2
+            echo "$stray" >&2
+            exit 1
+          fi
           sha256sum -- *.tar.gz *.zip > SHA256SUMS
           cat SHA256SUMS
 
