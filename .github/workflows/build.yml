@@ -60,12 +60,20 @@ jobs:
       - name: build gui
         run: make -j2 gui
 
+      # --help needs no display, so this checks the gtk libraries load.
+      - name: test gui
+        run: ./wmadecrypt-gui --help
+
       - name: package
         run: |
           . /etc/os-release
-          mkdir -p dist
-          tar -czf "dist/wmadecrypt-${ID}-${VERSION_ID}-x86_64.tar.gz" \
-            wmadecrypt wmadecrypt-gui data/io.github.wmadecrypt.desktop
+          name="wmadecrypt-${ID}-${VERSION_ID}-x86_64"
+          mkdir -p "dist/$name"
+          cp wmadecrypt wmadecrypt-gui data/io.github.wmadecrypt.desktop \
+            packaging/linux/install.sh README.md COPYING COPYING.LESSER \
+            "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          tar -tzvf "dist/$name.tar.gz"
 
       - name: upload artifact
         uses: actions/upload-artifact@v7
@@ -155,7 +163,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist
 
           Compress-Archive `
-            -LiteralPath wmadecrypt.exe `
+            -LiteralPath wmadecrypt.exe, README.md, COPYING, COPYING.LESSER `
             -DestinationPath "dist/wmadecrypt-windows-${{ matrix.arch }}.zip" `
             -Force
 
@@ -174,3 +182,61 @@ jobs:
         run: |
           "### Windows (${{ matrix.arch }})" >> $env:GITHUB_STEP_SUMMARY
           "Result: **${{ job.status }}**" >> $env:GITHUB_STEP_SUMMARY
+
+  # push a tag such as release-v1.1.0 to publish every package above
+  # as a github release, together with a SHA256SUMS file.
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/release-v')
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wmadecrypt-*
+          path: dist
+          merge-multiple: true
+
+      - name: checksums
+        working-directory: dist
+        run: |
+          ls -l
+          sha256sum -- *.tar.gz *.zip > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<'NOTES'
+          ## downloads
+
+          **linux:** pick the archive that matches your distribution and version, e.g. `wmadecrypt-ubuntu-24.04-x86_64.tar.gz`. each one contains the command-line tool `wmadecrypt` and the desktop app `wmadecrypt-gui`.
+
+          ```sh
+          tar -xzf wmadecrypt-ubuntu-24.04-x86_64.tar.gz
+          cd wmadecrypt-ubuntu-24.04-x86_64
+          ./install.sh
+          ```
+
+          `install.sh` installs into `~/.local` (or `/usr/local` as root) and adds wmadecrypt to your applications menu. the desktop app needs the gtk 3 runtime, which desktop installations already have.
+
+          **windows:** `wmadecrypt-windows-x86_64.zip` for 64-bit, `wmadecrypt-windows-x86.zip` for 32-bit. command line only.
+
+          verify downloads with `sha256sum -c SHA256SUMS --ignore-missing`.
+          NOTES
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag \
+              --title "$TAG" --notes-file notes.md --generate-notes
+          fi

@@ -45,6 +45,25 @@ if the header check prints key information, that is an encouraging sign, but not
 
 next try the actual recovery command in [restore a recording](#restore-a-recording) and listen to the result. a playable file and a complete source are separate questions.
 
+## download a release
+
+prebuilt packages are attached to each github release:
+
+- **linux:** one archive per distribution and version, e.g. `wmadecrypt-ubuntu-24.04-x86_64.tar.gz`, `wmadecrypt-debian-12-x86_64.tar.gz` or `wmadecrypt-fedora-44-x86_64.tar.gz`. each contains the command-line tool, the desktop app and an installer:
+
+  ```sh
+  tar -xzf wmadecrypt-ubuntu-24.04-x86_64.tar.gz
+  cd wmadecrypt-ubuntu-24.04-x86_64
+  ./install.sh            # ~/.local, or /usr/local when run as root
+  ```
+
+  `./install.sh --uninstall` removes it again. the desktop app needs the gtk 3 runtime, which desktop installations already include.
+- **windows:** `wmadecrypt-windows-x86_64.zip` (64-bit) or `wmadecrypt-windows-x86.zip` (32-bit), command line only.
+
+`SHA256SUMS` lists the checksum of every file: `sha256sum -c SHA256SUMS --ignore-missing`.
+
+maintainers: pushing a tag named `release-v<version>` (for example `git tag release-v1.1.0 && git push origin release-v1.1.0`) builds and tests every platform, then publishes the release with all packages.
+
 ## build from source
 
 ### linux
