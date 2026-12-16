@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=wmadecrypt
+GenericName=WMA DRM Recovery
+Comment=Batch-restore personally protected WMA files into a new folder
+Exec=wmadecrypt-gui %F
+Icon=audio-x-generic
+Terminal=false
+Categories=AudioVideo;Audio;
+MimeType=audio/x-ms-wma;
+Keywords=wma;drm;audio;restore;convert;batch;
+StartupNotify=true
