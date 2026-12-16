@@ -14,9 +14,40 @@
 #include "crypto/crypto.h"
 #include <errno.h>
 #include <inttypes.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static wmadecrypt_message_fn message_fn;
+static void *message_data;
+
+void wmadecrypt_set_message_handler(wmadecrypt_message_fn fn, void *data)
+{
+    message_fn = fn;
+    message_data = data;
+}
+
+/* per-file messages go to stdout/stderr unless a frontend installed a
+ * handler (the gui shows them in its log instead).
+ */
+static void report(int is_error, const char *fmt, ...)
+{
+    char buf[1024];
+    va_list ap;
+
+    va_start(ap, fmt);
+
+    if (!message_fn) {
+        vfprintf(is_error ? stderr : stdout, fmt, ap);
+        va_end(ap);
+        return;
+    }
+
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    message_fn(is_error, buf, message_data);
+}
 
 static void usage(void)
 {
@@ -45,23 +76,23 @@ enum recovery_result recover_file(const char *input, const char *output,
     in = open_input(input);
 
     if (!in) {
-        perror("input");
+        report(1, "input: %s\n", strerror(errno));
         goto done;
     }
 
     if (pv2_read_header(in, &a, &err)) {
         if (batch_mode && !strcmp(err, "no legacy content encryption object")) {
-            printf("skipped (no legacy drm header): %s\n", input);
+            report(0, "skipped (no legacy drm header): %s\n", input);
             rc = RECOVERY_SKIPPED;
         } else {
-            fprintf(stderr, "%s: %s\n", input, err);
+            report(1, "%s: %s\n", input, err);
         }
 
         goto done;
     }
 
     if (pv2_derive(a.kid, raw, media)) {
-        fputs("key derivation failed\n", stderr);
+        report(1, "key derivation failed\n");
         goto done;
     }
 
@@ -71,7 +102,7 @@ enum recovery_result recover_file(const char *input, const char *output,
         pv2_hex(raw, 6, x);
         pv2_hex(media, 20, y);
 
-        printf("kid: %s\ncontent key: %s\nmedia key: %s\n",
+        report(0, "kid: %s\ncontent key: %s\nmedia key: %s\n",
                a.kid, x, y);
 
         rc = RECOVERY_RESTORED;
@@ -82,12 +113,12 @@ enum recovery_result recover_file(const char *input, const char *output,
     out = open_temporary(output, &tmp);
 
     if (!out) {
-        perror("temporary output");
+        report(1, "temporary output: %s\n", strerror(errno));
         goto done;
     }
 
     if (pv2_restore(in, out, &a, media, &stats, &err)) {
-        fprintf(stderr, "%s: %s\n", input, err);
+        report(1, "%s: %s\n", input, err);
         goto done;
     }
 
@@ -96,7 +127,7 @@ enum recovery_result recover_file(const char *input, const char *output,
      */
     if (fclose(out)) {
         out = NULL;
-        perror("close output");
+        report(1, "close output: %s\n", strerror(errno));
         goto done;
     }
 
@@ -104,20 +135,21 @@ enum recovery_result recover_file(const char *input, const char *output,
 
     /* publication must not overwrite an existing destination. */
     if (publish_output(tmp, output)) {
-        perror("publish output (does the destination exist?)");
+        report(1, "publish output (does the destination exist?): %s\n",
+               strerror(errno));
         goto done;
     }
 
-    printf("restored: %s\npackets: %" PRIu64 ", payload bytes: %" PRIu64 "\n",
+    report(0, "restored: %s\npackets: %" PRIu64 ", payload bytes: %" PRIu64 "\n",
            output, stats.packets, stats.payload_bytes);
 
     if (truncated)
         *truncated = stats.truncated != 0;
 
     if (stats.truncated)
-        fprintf(stderr,
-                "%s: warning: source data object is truncated; missing audio cannot be restored\n",
-                input);
+        report(1,
+               "%s: warning: source data object is truncated; missing audio cannot be restored\n",
+               input);
 
     rc = RECOVERY_RESTORED;
 

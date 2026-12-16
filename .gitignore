@@ -2,4 +2,5 @@
 *.d
 *.exe
 /wmadecrypt
+/wmadecrypt-gui
 *.tmp.*

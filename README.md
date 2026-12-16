@@ -61,6 +61,43 @@ make check
 ```
 
 
+### linux desktop gui (optional)
+
+there is also a small gtk 3 window, `wmadecrypt-gui`, for people who would rather not use a terminal. it uses the same recovery code as the command-line tool and is built separately, so the cli keeps building with nothing but a compiler.
+
+install the gtk 3 development files for your distribution:
+
+| distribution | command |
+| --- | --- |
+| debian, ubuntu, linux mint, pop!_os, elementary | `sudo apt install build-essential pkg-config libgtk-3-dev` |
+| fedora, rhel, centos stream, rocky, alma | `sudo dnf install gcc gcc-c++ make pkgconf-pkg-config gtk3-devel` |
+| arch, manjaro, endeavouros | `sudo pacman -S --needed base-devel gtk3` |
+| opensuse leap / tumbleweed | `sudo zypper install gcc gcc-c++ make pkg-config gtk3-devel` |
+| alpine | `sudo apk add build-base pkgconf gtk+3.0-dev` |
+| void | `sudo xbps-install base-devel pkg-config gtk+3-devel` |
+
+then build and run it:
+
+```sh
+make gui
+./wmadecrypt-gui
+```
+
+to add it to your applications menu (installs to `/usr/local` by default; override with `PREFIX=`):
+
+```sh
+sudo make install install-gui
+```
+
+using the window:
+
+1. **add files…** picks one or more `.wma` files; **add folder…** picks one or more folders, which are searched recursively for `.wma` files. you can also drag files and folders from your file manager onto the list, or pass them on the command line (`wmadecrypt-gui ~/Music old.wma`).
+2. under **output**, choose where the new folder should be created and give it a name. it defaults to `<folder>-restored` next to the first folder you added, just like the cli.
+3. leave **keep the subfolder structure** ticked to recreate `artist/album/` folders inside the output; untick it to put every file directly in the output folder (duplicate names become `name (2).wma`).
+4. press **convert all**. each row shows restored, skipped or failed with the reason; **details** shows the full log. **stop** finishes the current file and stops; **open output** opens the new folder.
+
+the same rules as the cli apply: originals are never modified, existing files in the output are skipped rather than overwritten, and the output folder may not be inside one of the folders you added.
+
 ### windows
 
 i've personally developed this in linux, but this can be ran on windows pretty easily with [chocolatey](https://chocolatey.org/install). open an administrator powershell terminal and install gcc, g++ and gnu make:
